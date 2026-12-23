@@ -6,6 +6,7 @@ const CX = W / 2;
 const CY = H / 2 + 6;
 const RX = 300;
 const RY = 135;
+const PLATE_W = 156;
 
 const HEALTH_STROKE: Record<string, string> = {
   healthy: "var(--color-sage)",
@@ -46,7 +47,7 @@ export function Topology({ clients, selectedId, onSelect }: {
         const dash = sim ? "6 5" : undefined;
         // start the link at the edge of the host plate
         const dx = x - CX, dy = y - CY;
-        const t0 = Math.min(Math.abs(58 / (dx || 1e-6)), Math.abs(22 / (dy || 1e-6)));
+        const t0 = Math.min(Math.abs(PLATE_W / 2 / (dx || 1e-6)), Math.abs(22 / (dy || 1e-6)));
         const sx = CX + dx * t0, sy = CY + dy * t0;
         const ex = x - dx * (11 / Math.hypot(dx, dy)), ey = y - dy * (11 / Math.hypot(dx, dy));
         const mx = (sx + ex) / 2, my = (sy + ey) / 2;
@@ -70,9 +71,9 @@ export function Topology({ clients, selectedId, onSelect }: {
 
       {/* monitor host plate */}
       <g>
-        <rect x={CX - 58} y={CY - 22} width={116} height={44} rx={4} fill="var(--color-moss)" stroke="var(--color-brass)" />
-        <path d={`M${CX - 44},${CY + 1}h10l5-12 8 22 5-10h12`} fill="none" stroke="var(--color-parch)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-        <text x={CX + 4} y={CY + 5} fill="var(--color-parch)" fontFamily="var(--font-display)" fontWeight={700} fontSize={15} letterSpacing={0.5}>MONITOR</text>
+        <rect x={CX - PLATE_W / 2} y={CY - 22} width={PLATE_W} height={44} rx={4} fill="var(--color-moss)" stroke="var(--color-brass)" />
+        <path d={`M${CX - 66},${CY + 1}h9l5-12 8 22 5-10h9`} fill="none" stroke="var(--color-parch)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        <text x={CX + 24} y={CY + 5} textAnchor="middle" fill="var(--color-parch)" fontFamily="var(--font-display)" fontWeight={700} fontSize={15} letterSpacing={0.5}>MONITOR</text>
       </g>
 
       {nodes.map(({ c, x, y, cos, sin }) => {
