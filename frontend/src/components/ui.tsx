@@ -23,6 +23,13 @@ export const CHECK_TEXT: Record<CheckStatus, string> = {
   skip: "text-dim",
 };
 
+export const CHECK_BG: Record<CheckStatus, string> = {
+  pass: "bg-sage",
+  warn: "bg-brass",
+  fail: "bg-rust",
+  skip: "bg-dim",
+};
+
 export const HEALTH_WORD: Record<Health, string> = {
   healthy: "Healthy",
   warning: "Degraded",
@@ -30,38 +37,33 @@ export const HEALTH_WORD: Record<Health, string> = {
   unknown: "Not checked",
 };
 
-export function Panel({ id, title, meta, action, children, className = "" }: {
-  id?: string; title?: ReactNode; meta?: ReactNode; action?: ReactNode; children: ReactNode; className?: string;
+/** Inset group with an optional small heading above it. */
+export function Group({ title, action, children, className = "" }: {
+  title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string;
 }) {
   return (
-    <section id={id} className={`panel scroll-mt-6 ${className}`}>
+    <section className={className}>
       {(title || action) && (
-        <header className="flex flex-wrap items-end justify-between gap-3 border-b border-fern/70 px-5 pb-3 pt-4">
-          <div>
-            <h2 className="font-display text-[22px] font-semibold leading-none tracking-wide text-parch">{title}</h2>
-            {meta && <p className="mt-1.5 text-[13px] text-sage">{meta}</p>}
-          </div>
+        <div className="mb-2 flex items-end justify-between gap-3 px-1">
+          {title && <h3 className="text-[12px] font-semibold text-sage">{title}</h3>}
           {action}
-        </header>
+        </div>
       )}
-      {children}
+      <div className="group-box overflow-hidden">{children}</div>
     </section>
   );
 }
 
 export function Button({ variant = "ghost", busy, children, className = "", ...rest }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost"; busy?: boolean }) {
-  const styles = {
-    primary: "bg-parch text-void hover:bg-[#e6d6b4] font-semibold shadow-[inset_0_-2px_0_rgb(0_0_0/0.18)]",
-    ghost: "border border-fern text-parch hover:border-sage hover:bg-fern/30",
-  }[variant];
+  const styles = variant === "primary" ? "glass-strong text-parch" : "glass text-parch hover:bg-[rgb(217_199_163/0.12)]";
   return (
     <button
       {...rest}
       disabled={busy || rest.disabled}
-      className={`inline-flex items-center justify-center gap-2 rounded-[4px] px-3.5 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${styles} ${className}`}
+      className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${styles} ${className}`}
     >
-      {busy && <ArrowPathIcon className="size-4 animate-spin" aria-hidden />}
+      {busy && <ArrowPathIcon className="size-3.5 animate-spin" aria-hidden />}
       {children}
     </button>
   );
@@ -73,36 +75,34 @@ export function IconButton({ label, children, ...rest }: ButtonHTMLAttributes<HT
       {...rest}
       aria-label={label}
       title={label}
-      className="grid size-8 place-items-center rounded-[4px] text-sage transition-colors hover:bg-fern/40 hover:text-parch disabled:opacity-35"
+      className="glass grid size-7 place-items-center rounded-full text-sage transition-colors hover:text-parch disabled:opacity-35"
     >
       {children}
     </button>
   );
 }
 
-/** Hatched tag on anything that did not come from a real tunnel. */
-export function SimTag({ compact = false }: { compact?: boolean }) {
+/** Glass status pill with a coloured dot. */
+export function StatusPill({ health, children }: { health: Health; children: ReactNode }) {
   return (
-    <span
-      className="hatch inline-flex items-center rounded-[3px] border border-parch/35 px-1.5 py-px text-[11px] font-medium leading-4 text-parch/85"
-      title="Simulated data — not a real VPN connection"
-    >
-      {compact ? "Sim" : "Simulated"}
+    <span className="glass inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12px] text-parch">
+      <span className={`size-1.5 rounded-full ${HEALTH_BG[health]}`} aria-hidden />
+      {children}
     </span>
   );
 }
 
-export function Lamp({ health, live = false }: { health: Health; live?: boolean }) {
-  return (
-    <span className={`relative inline-block size-2.5 rounded-full ${HEALTH_BG[health]} ${live ? "blip" : ""}`} aria-hidden>
-      <span className={`absolute -inset-1 rounded-full opacity-25 ${HEALTH_BG[health]}`} />
-    </span>
-  );
+export function Dot({ className }: { className: string }) {
+  return <span className={`inline-block size-2 shrink-0 rounded-full ${className}`} aria-hidden />;
+}
+
+export function SimTag() {
+  return <span className="rounded-full border border-parch/20 px-1.5 text-[10.5px] text-parch/70">Simulated</span>;
 }
 
 export function Loading({ label = "Loading…" }: { label?: string }) {
   return (
-    <div className="flex items-center gap-2 px-5 py-8 text-sm text-sage">
+    <div className="flex items-center gap-2 px-4 py-6 text-[12.5px] text-sage">
       <ArrowPathIcon className="size-4 animate-spin" aria-hidden /> {label}
     </div>
   );
@@ -110,21 +110,34 @@ export function Loading({ label = "Loading…" }: { label?: string }) {
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="px-5 py-12 text-center">
-      <p className="font-display text-lg font-semibold text-parch">{title}</p>
-      {children && <div className="mx-auto mt-1 max-w-sm text-sm text-sage">{children}</div>}
+    <div className="px-6 py-12 text-center">
+      <p className="text-[15px] font-semibold text-parch">{title}</p>
+      {children && <div className="mx-auto mt-1.5 max-w-sm text-[12.5px] leading-relaxed text-sage">{children}</div>}
     </div>
   );
 }
 
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-[4px] border border-rust/60 bg-rust/10 px-4 py-3 text-sm text-parch">
+    <div role="alert" className="flex items-start gap-3 rounded-xl border border-rust/40 bg-rust/10 px-4 py-3 text-[12.5px] text-parch">
       <ExclamationTriangleIcon className="mt-0.5 size-4 shrink-0 text-rust" aria-hidden />
       <p className="flex-1 whitespace-pre-line">{message}</p>
-      {onRetry && (
-        <button onClick={onRetry} className="font-medium text-parch underline decoration-brass underline-offset-4 hover:text-brass">Retry</button>
-      )}
+      {onRetry && <Button onClick={onRetry}>Retry</Button>}
     </div>
+  );
+}
+
+/** One row inside a Group, macOS Settings style. */
+export function Row({ children, onClick, selected = false, className = "" }: {
+  children: ReactNode; onClick?: () => void; selected?: boolean; className?: string;
+}) {
+  const Tag = onClick ? "button" : "div";
+  return (
+    <Tag
+      onClick={onClick}
+      className={`flex w-full items-center gap-3 border-b hairline px-4 py-2.5 text-left last:border-b-0 ${onClick ? "transition-colors hover:bg-parch/[0.04]" : ""} ${selected ? "bg-brass/[0.14]" : ""} ${className}`}
+    >
+      {children}
+    </Tag>
   );
 }

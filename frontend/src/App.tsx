@@ -1,7 +1,5 @@
-import {
-  ArrowPathIcon, ClockIcon, CpuChipIcon, GlobeAltIcon, MagnifyingGlassIcon, PlusIcon, ShieldCheckIcon, TableCellsIcon,
-} from "@heroicons/react/24/solid";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowPathIcon, ClockIcon, CpuChipIcon, MagnifyingGlassIcon, PlusIcon, Squares2X2Icon, ShieldCheckIcon } from "@heroicons/react/20/solid";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "./api";
 import { ClientDetail } from "./components/ClientDetail";
 import { ClientForm } from "./components/ClientForm";
@@ -10,101 +8,70 @@ import { Interfaces } from "./components/Interfaces";
 import { Overview } from "./components/Overview";
 import { Topology, TopologyLegend } from "./components/Topology";
 import { TunnelTable } from "./components/TunnelTable";
-import { Button, Empty, ErrorNote, Loading, Panel } from "./components/ui";
+import { Button, Empty, ErrorNote, Group, Loading } from "./components/ui";
 import { ago } from "./format";
 import type { Client, ClientInput, HostIface, Rate, Run, SystemInfo } from "./types";
 import { usePolling } from "./usePolling";
 import { useStream } from "./useStream";
 
-// The SSE stream pushes changes as they happen; polling is only a safety net.
 const POLL_MS = 15000;
+type View = "overview" | "tunnels" | "adapters" | "history";
 
-const NAV = [
-  { href: "#overview", label: "Overview", Icon: GlobeAltIcon },
-  { href: "#tunnels", label: "Tunnels", Icon: TableCellsIcon },
-  { href: "#diagnosis", label: "Diagnosis", Icon: ShieldCheckIcon },
-  { href: "#adapters", label: "Adapters", Icon: CpuChipIcon },
-  { href: "#history", label: "History", Icon: ClockIcon },
-];
-
-function Mark({ className = "size-10" }: { className?: string }) {
+function Mark() {
   return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect x="0.5" y="0.5" width="31" height="31" rx="5" fill="var(--color-moss)" stroke="var(--color-brass)" />
-      <path d="M5 17h5l3-8 5 15 3-7h6" fill="none" stroke="var(--color-parch)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox="0 0 32 32" className="size-7" aria-hidden>
+      <rect width="32" height="32" rx="8" fill="var(--color-moss)" />
+      <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="rgb(217 199 163 / 0.18)" />
+      <path d="M6 17h5l3-7 5 13 3-6h4" fill="none" stroke="var(--color-brass)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
-function Rail({ sys }: { sys: SystemInfo | null }) {
-  return (
-    <nav aria-label="Sections"
-         className="sticky top-0 z-30 flex items-center gap-1 overflow-x-auto border-b border-fern/70 bg-void/95 px-3 py-2 backdrop-blur
-                    lg:fixed lg:inset-y-0 lg:left-0 lg:w-[76px] lg:flex-col lg:overflow-visible lg:border-b-0 lg:border-r lg:px-0 lg:py-5">
-      <a href="#overview" className="mr-2 shrink-0 lg:mb-6 lg:mr-0" aria-label="VPNDOCTOR home"><Mark /></a>
-      {NAV.map(({ href, label, Icon }) => (
-        <a key={href} href={href}
-           className="flex shrink-0 flex-col items-center gap-1 rounded-[4px] px-2.5 py-1.5 text-sage transition-colors hover:bg-fern/30 hover:text-parch lg:w-[62px] lg:py-2.5">
-          <Icon className="size-5" aria-hidden />
-          <span className="text-[11px]">{label}</span>
-        </a>
-      ))}
-      {sys && (
-        <ul className="ml-auto hidden gap-3 text-[11px] text-sage sm:flex lg:ml-0 lg:mt-auto lg:flex-col lg:items-center lg:gap-2.5"
-            aria-label="VPN tools on the backend host">
-          {(["wg", "openvpn", "ping"] as const).map((t) => (
-            <li key={t} className="flex items-center gap-1.5" title={sys.tools[t] ? `${t} found on backend host` : `${t} not installed on backend host`}>
-              <span className={`size-1.5 rounded-full ${sys.tools[t] ? "bg-sage" : "bg-dim"}`} aria-hidden />
-              <span className="font-mono">{t === "openvpn" ? "ovpn" : t}</span>
-              <span className="sr-only">{sys.tools[t] ? "installed" : "missing"}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </nav>
-  );
-}
-
 function LiveBadge({ connected, lastTick }: { connected: boolean; lastTick: number | null }) {
-  const [, force] = useState(0);
+  const [, tick] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => force((n) => n + 1), 1000);
+    const t = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, []);
   const fresh = connected && lastTick != null && Date.now() - lastTick < 10000;
   return (
-    <span className="inline-flex items-center gap-2 rounded-[4px] border border-fern px-2.5 py-1 text-xs" role="status">
-      <span className={`size-2 rounded-full ${fresh ? "blip bg-sage" : connected ? "bg-brass" : "bg-rust"}`} aria-hidden />
-      <span className="text-parch">{fresh ? "Live" : connected ? "Connected, waiting for data" : "Reconnecting…"}</span>
-      {lastTick && <span className="text-dim">updated {ago(new Date(lastTick).toISOString())}</span>}
+    <span className="glass inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11.5px]" role="status">
+      <span className={`size-1.5 rounded-full ${fresh ? "breathe bg-sage" : connected ? "bg-brass" : "bg-rust"}`} aria-hidden />
+      <span className="text-parch">{fresh ? "Live" : connected ? "Waiting for data" : "Reconnecting"}</span>
     </span>
   );
 }
 
-function NoTunnelsHelp({ onAdd, onScan, scanning }: { onAdd: () => void; onScan: () => void; scanning: boolean }) {
+function NavItem({ active, onClick, icon, label, count }: {
+  active: boolean; onClick: () => void; icon: ReactNode; label: string; count?: number;
+}) {
   return (
-    <div className="grid gap-6 px-5 py-6 md:grid-cols-[1fr_auto] md:items-center">
-      <div>
-        <p className="font-display text-xl font-semibold text-parch">No VPN tunnel on this machine yet</p>
-        <p className="mt-1 max-w-[62ch] text-sm text-sage">
-          VPNDOCTOR watches your network adapters and starts monitoring a VPN the moment its adapter appears.
-          Live traffic for your other adapters is already streaming below.
-        </p>
-        <ol className="mt-3 max-w-[62ch] space-y-1 text-sm text-parch">
-          <li><span className="mr-2 font-mono text-brass">1.</span>Install WireGuard for Windows, Cloudflare WARP, ProtonVPN or any VPN client.</li>
-          <li><span className="mr-2 font-mono text-brass">2.</span>Connect it.</li>
-          <li><span className="mr-2 font-mono text-brass">3.</span>It shows up here within one check cycle, or press Scan now.</li>
-        </ol>
-      </div>
-      <div className="flex gap-2 md:flex-col">
-        <Button variant="primary" onClick={onScan} busy={scanning}>{!scanning && <MagnifyingGlassIcon className="size-4" aria-hidden />} Scan now</Button>
-        <Button onClick={onAdd}><PlusIcon className="size-4" aria-hidden /> Add manually</Button>
+    <button onClick={onClick} aria-current={active ? "page" : undefined}
+            className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors ${active ? "glass text-parch" : "text-sage hover:bg-parch/[0.05] hover:text-parch"}`}>
+      <span className={active ? "text-brass" : ""}>{icon}</span>
+      <span className="flex-1 text-left">{label}</span>
+      {count != null && count > 0 && <span className="tabular text-[11.5px] text-dim">{count}</span>}
+    </button>
+  );
+}
+
+function NoTunnels({ onAdd, onScan, scanning }: { onAdd: () => void; onScan: () => void; scanning: boolean }) {
+  return (
+    <div className="group-box px-6 py-14 text-center">
+      <p className="text-[15px] font-semibold text-parch">No VPN tunnel on this computer</p>
+      <p className="mx-auto mt-1.5 max-w-md text-[12.5px] leading-relaxed text-sage">
+        Connect WireGuard, OpenVPN, Cloudflare WARP or any VPN client. Its adapter is picked up automatically within one check.
+      </p>
+      <div className="mt-5 flex justify-center gap-2">
+        <Button variant="primary" onClick={onScan} busy={scanning}>{!scanning && <MagnifyingGlassIcon className="size-3.5" aria-hidden />}Scan now</Button>
+        <Button onClick={onAdd}><PlusIcon className="size-3.5" aria-hidden />Add manually</Button>
       </div>
     </div>
   );
 }
 
 export default function App() {
+  const [view, setView] = useState<View>("overview");
   const [sys, setSys] = useState<SystemInfo | null>(null);
   const summary = usePolling(api.summary, POLL_MS);
   const clients = usePolling(api.clients, POLL_MS);
@@ -132,9 +99,8 @@ export default function App() {
 
   useEffect(() => {
     api.system().then(setSys).catch(() => undefined);
-  }, [summary.data == null]); // retry once the backend comes up
+  }, [summary.data == null]);
 
-  // Seed live graphs with the history the backend already has.
   useEffect(() => {
     if (!ifaces.data) return;
     const seed: Record<string, Rate> = {};
@@ -145,7 +111,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ifaces.data]);
 
-  // Default selection: first client with issues, otherwise the first client.
   useEffect(() => {
     const list = clients.data;
     if (!list?.length) return setSelectedId(null);
@@ -156,7 +121,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 5000);
+    const t = setTimeout(() => setToast(null), 4500);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -177,7 +142,7 @@ export default function App() {
     setSweeping(true);
     try {
       const r = await api.checkAll();
-      setToast({ kind: "ok", text: `Health checks finished for ${r.checked} tunnel${r.checked === 1 ? "" : "s"}` });
+      setToast({ kind: "ok", text: `Checked ${r.checked} tunnel${r.checked === 1 ? "" : "s"}` });
     } catch (e) {
       setToast({ kind: "err", text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -190,7 +155,7 @@ export default function App() {
     setScanning(true);
     try {
       const r = await api.discover();
-      setToast({ kind: "ok", text: r.added ? `Found ${r.added} new VPN adapter${r.added === 1 ? "" : "s"}` : "No new VPN adapters found" });
+      setToast({ kind: "ok", text: r.added ? `Found ${r.added} new VPN adapter${r.added === 1 ? "" : "s"}` : "No new VPN adapters" });
     } catch (e) {
       setToast({ kind: "err", text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -204,6 +169,7 @@ export default function App() {
       ? await api.updateClient(editing.id, data) : await api.createClient(data);
     setEditing(null);
     setSelectedId(saved.id);
+    setView("tunnels");
     setToast({ kind: "ok", text: `Monitoring ${saved.name}` });
     refreshAll();
   }
@@ -212,130 +178,169 @@ export default function App() {
     setEditing({ interface: i.name, vpn_type: i.vpn_type ?? "other", name: `${i.vpn_brand ?? "VPN"} — ${i.name}` });
   }
 
+  function openTunnel(id: string) {
+    setSelectedId(id);
+    setView("tunnels");
+  }
+
   const selected = clients.data?.find((c) => c.id === selectedId) ?? null;
   const backendDown = summary.error && !summary.data;
   const monitored = useMemo(() => new Set((clients.data ?? []).map((c) => c.interface)), [clients.data]);
-  const hasSim = (summary.data?.simulated ?? 0) > 0;
   const vpnAdapters = (ifaces.data ?? []).filter((i) => i.kind === "vpn").length;
+  const hasTunnels = !!clients.data?.length;
+
+  const TITLES: Record<View, [string, string]> = {
+    overview: ["Overview", sys ? `Measured on ${sys.platform} · checks every ${sys.check_interval_s} s` : "Live VPN health"],
+    tunnels: ["Tunnels", `${clients.data?.length ?? 0} monitored`],
+    adapters: ["Adapters", `Real throughput on this computer · ${vpnAdapters} VPN adapter${vpnAdapters === 1 ? "" : "s"}`],
+    history: ["History", "Connections, failures and drops"],
+  };
 
   return (
-    <div className="lg:pl-[76px]">
-      <Rail sys={sys} />
-
-      <div className="mx-auto max-w-[1380px] px-4 pb-20 sm:px-8">
-        <header id="overview" className="flex scroll-mt-6 flex-wrap items-end gap-x-8 gap-y-4 pb-6 pt-8">
-          <div className="mr-auto">
-            <h1 className="font-display text-[44px] font-bold leading-[0.95] text-parch sm:text-[56px]">VPNDOCTOR</h1>
-            <p className="mt-2 max-w-[62ch] text-[15px] text-sage">
-              Live VPN connectivity and configuration health
-              {sys ? <>, measured on <span className="text-parch">{sys.platform}</span></> : null}.
-            </p>
-            {!backendDown && <div className="mt-3"><LiveBadge connected={stream.connected} lastTick={stream.lastTick} /></div>}
+    <div className="flex min-h-screen">
+      <aside className="sidebar fixed inset-y-0 left-0 z-30 hidden w-[224px] flex-col border-r border-parch/[0.07] px-3 pb-4 pt-5 md:flex">
+        <div className="flex items-center gap-2.5 px-2">
+          <Mark />
+          <div>
+            <p className="text-[13.5px] font-semibold leading-tight tracking-wide text-parch">VPNDOCTOR</p>
+            <p className="text-[11px] text-dim">VPN health monitor</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+        </div>
+        <nav className="mt-7 space-y-0.5" aria-label="Views">
+          <NavItem active={view === "overview"} onClick={() => setView("overview")} icon={<Squares2X2Icon className="size-4" />} label="Overview" />
+          <NavItem active={view === "tunnels"} onClick={() => setView("tunnels")} icon={<ShieldCheckIcon className="size-4" />} label="Tunnels" count={clients.data?.length} />
+          <NavItem active={view === "adapters"} onClick={() => setView("adapters")} icon={<CpuChipIcon className="size-4" />} label="Adapters" count={ifaces.data?.filter((i) => i.kind !== "virtual" && i.kind !== "loopback").length} />
+          <NavItem active={view === "history"} onClick={() => setView("history")} icon={<ClockIcon className="size-4" />} label="History" />
+        </nav>
+        <div className="mt-auto space-y-3 px-2">
+          {!backendDown && <LiveBadge connected={stream.connected} lastTick={stream.lastTick} />}
+          {sys && (
+            <ul className="space-y-1 text-[11px] text-dim" aria-label="Tools on this computer">
+              {(["wg", "openvpn", "ping"] as const).map((t) => (
+                <li key={t} className="flex items-center gap-2">
+                  <span className={`size-1.5 rounded-full ${sys.tools[t] ? "bg-sage" : "bg-dim/60"}`} aria-hidden />
+                  <span className="font-mono">{t}</span>
+                  <span className="ml-auto">{sys.tools[t] ? "found" : "not installed"}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1 md:pl-[224px]">
+        <header className="sticky top-0 z-20 border-b border-parch/[0.06] bg-void/55 backdrop-blur-xl">
+          <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-3 px-6 py-3.5">
+            <div className="mr-auto min-w-0">
+              <h1 className="font-display text-[19px] font-semibold leading-tight text-parch">{TITLES[view][0]}</h1>
+              <p className="truncate text-[11.5px] text-sage">{TITLES[view][1]}</p>
+            </div>
+            <nav className="glass flex rounded-full p-0.5 md:hidden" aria-label="Views">
+              {(["overview", "tunnels", "adapters", "history"] as View[]).map((v) => (
+                <button key={v} onClick={() => setView(v)} className={`rounded-full px-2.5 py-1 text-[11.5px] capitalize ${view === v ? "bg-parch/15 text-parch" : "text-sage"}`}>{v}</button>
+              ))}
+            </nav>
             <Button onClick={scan} busy={scanning} disabled={!!backendDown}>
-              {!scanning && <MagnifyingGlassIcon className="size-4" aria-hidden />} Scan for VPNs
+              {!scanning && <MagnifyingGlassIcon className="size-3.5" aria-hidden />}Scan
             </Button>
-            <Button onClick={() => setEditing("new")} disabled={!!backendDown}><PlusIcon className="size-4" aria-hidden /> Add tunnel</Button>
-            <Button variant="primary" onClick={sweep} busy={sweeping} disabled={!clients.data?.length}>
-              {!sweeping && <ArrowPathIcon className="size-4" aria-hidden />} Run health checks
+            <Button onClick={() => setEditing("new")} disabled={!!backendDown}><PlusIcon className="size-3.5" aria-hidden />Add</Button>
+            <Button variant="primary" onClick={sweep} busy={sweeping} disabled={!hasTunnels}>
+              {!sweeping && <ArrowPathIcon className="size-3.5" aria-hidden />}Run checks
             </Button>
           </div>
         </header>
 
-        {backendDown ? (
-          <ErrorNote message={summary.error!} onRetry={refreshAll} />
-        ) : (
-          <main className="space-y-6">
-            {summary.error && <ErrorNote message={`Live updates paused. ${summary.error}`} onRetry={refreshAll} />}
+        <main className="mx-auto max-w-[1180px] px-6 pb-16 pt-6">
+          {backendDown ? (
+            <ErrorNote message={summary.error!} onRetry={refreshAll} />
+          ) : (
+            <div key={view} className="view-in space-y-7">
+              {summary.error && <ErrorNote message={`Live updates paused. ${summary.error}`} onRetry={refreshAll} />}
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-              <Panel
-                title="Topology"
-                meta={clients.data?.length ? `${clients.data.length} tunnel${clients.data.length === 1 ? "" : "s"} monitored from this host` : "Waiting for a VPN adapter"}
-                action={<TopologyLegend showSim={hasSim} />}
-              >
-                {clients.data?.length ? (
-                  <div className="overflow-x-auto px-3 pb-3 pt-1"><div className="min-w-[620px]"><Topology clients={clients.data} selectedId={selectedId} onSelect={setSelectedId} /></div></div>
-                ) : clients.loading ? <Loading /> : (
-                  <NoTunnelsHelp onAdd={() => setEditing("new")} onScan={scan} scanning={scanning} />
-                )}
-              </Panel>
-              <Panel title="Fleet readout" meta={`Checks every ${sys?.check_interval_s ?? 15}s · traffic every ${sys?.traffic_interval_s ?? 2}s`}>
-                {summary.data ? <Overview summary={summary.data} /> : <Loading />}
-              </Panel>
+              {view === "overview" && (
+                <>
+                  {summary.data ? <Overview summary={summary.data} /> : <div className="group-box"><Loading /></div>}
+                  <Group title="Topology" action={hasTunnels ? <TopologyLegend /> : undefined}>
+                    {hasTunnels ? (
+                      <div className="overflow-x-auto px-4 py-2"><div className="mx-auto min-w-[600px] max-w-[760px]">
+                        <Topology clients={clients.data!} selectedId={selectedId} onSelect={openTunnel} />
+                      </div></div>
+                    ) : clients.loading ? <Loading /> : <NoTunnels onAdd={() => setEditing("new")} onScan={scan} scanning={scanning} />}
+                  </Group>
+                  <Group title="Recent activity" action={<button onClick={() => setView("history")} className="text-[11.5px] text-brass hover:text-parch">Show all</button>}>
+                    {events.data?.length ? (
+                      events.data.slice(0, 4).map((e) => (
+                        <div key={e.id} className="flex items-center gap-3 border-b hairline px-4 py-2.5 text-[12.5px] last:border-b-0">
+                          <span className={`size-1.5 rounded-full ${e.event_type.includes("fail") || e.event_type === "unexpected_disconnect" ? "bg-rust" : e.event_type === "connected" ? "bg-sage" : "bg-dim"}`} aria-hidden />
+                          <span className="text-parch">{e.client_name}</span>
+                          <span className="text-sage">{e.message.toLowerCase()}</span>
+                          <span className="tabular ml-auto text-[11.5px] text-dim">{ago(e.timestamp)}</span>
+                        </div>
+                      ))
+                    ) : <p className="px-4 py-4 text-[12.5px] text-sage">Nothing yet.</p>}
+                  </Group>
+                </>
+              )}
+
+              {view === "tunnels" && (
+                clients.loading && !clients.data ? <div className="group-box"><Loading label="Loading tunnels…" /></div>
+                : !hasTunnels ? <NoTunnels onAdd={() => setEditing("new")} onScan={scan} scanning={scanning} />
+                : (
+                  <div className="grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+                    <TunnelTable clients={clients.data!} selectedId={selectedId} latencyWarn={sys?.latency_warn_ms ?? 150} onSelect={setSelectedId} />
+                    {selected ? (
+                      <ClientDetail
+                        client={selected} run={run.data} rates={stream.rates} busy={busy[selected.id]}
+                        loading={run.loading} error={run.error} onRetry={run.refresh}
+                        onCheck={() => act(selected, "check", () => api.checkClient(selected.id), `Checked ${selected.name}`)}
+                        onToggle={() => selected.desired_state === "up"
+                          ? act(selected, "toggle", () => api.disconnect(selected.id), `Disconnected ${selected.name}`)
+                          : act(selected, "toggle", () => api.connect(selected.id), `Connection attempt finished for ${selected.name}`)}
+                        onEdit={() => setEditing(selected)}
+                        onDelete={() => {
+                          if (confirm(`Stop monitoring ${selected.name} and delete its history?`))
+                            act(selected, "delete", () => api.deleteClient(selected.id), `Stopped monitoring ${selected.name}`);
+                        }}
+                      />
+                    ) : <div className="group-box"><Empty title="Select a tunnel" /></div>}
+                  </div>
+                )
+              )}
+
+              {view === "adapters" && (
+                <section>
+                  <div className="mb-3 flex justify-end">
+                  <label className="flex cursor-pointer items-center gap-2 text-[11.5px] text-sage">
+                    <input type="checkbox" checked={showAllAdapters} onChange={(e) => setShowAllAdapters(e.target.checked)} className="size-3.5 accent-[var(--color-brass)]" />
+                    Show virtual and loopback
+                  </label>
+                  </div>
+                  <Interfaces items={ifaces.data} rates={stream.rates} monitored={monitored} loading={ifaces.loading}
+                              error={ifaces.error} showAll={showAllAdapters} onRetry={ifaces.refresh} onMonitor={monitorAdapter} />
+                </section>
+              )}
+
+              {view === "history" && (
+                <section>
+                  {selected && (
+                    <div className="mb-3 flex justify-end">
+                      <div className="glass flex rounded-full p-0.5 text-[11.5px]" role="group" aria-label="History scope">
+                        {(["all", "selected"] as const).map((s) => (
+                          <button key={s} onClick={() => setHistoryScope(s)} aria-pressed={historyScope === s}
+                                  className={`rounded-full px-3 py-1 transition-colors ${historyScope === s ? "bg-parch/15 text-parch" : "text-sage hover:text-parch"}`}>
+                            {s === "all" ? "All tunnels" : selected.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <History events={events.data} loading={events.loading} error={events.error}
+                           onRetry={events.refresh} showClient={historyScope === "all"} />
+                </section>
+              )}
             </div>
-
-            <Panel id="tunnels" title="VPN tunnels" meta="Select a tunnel to diagnose it">
-              {clients.loading && !clients.data ? (
-                <Loading label="Loading tunnels…" />
-              ) : clients.error && !clients.data ? (
-                <div className="p-5"><ErrorNote message={clients.error} onRetry={clients.refresh} /></div>
-              ) : !clients.data?.length ? (
-                <Empty title="No tunnels monitored">Connect a VPN on this machine, or add one manually.</Empty>
-              ) : (
-                <TunnelTable
-                  clients={clients.data}
-                  selectedId={selectedId}
-                  busy={busy}
-                  rates={stream.rates}
-                  latencyWarn={sys?.latency_warn_ms ?? 150}
-                  onSelect={setSelectedId}
-                  onCheck={(c) => act(c, "check", () => api.checkClient(c.id), `Health check finished for ${c.name}`)}
-                  onToggle={(c) => c.desired_state === "up"
-                    ? act(c, "toggle", () => api.disconnect(c.id), `Disconnected ${c.name}`)
-                    : act(c, "toggle", () => api.connect(c.id), `Connection attempt finished for ${c.name}`)}
-                  onEdit={(c) => setEditing(c)}
-                  onDelete={(c) => {
-                    if (confirm(`Stop monitoring ${c.name} and delete its history?`))
-                      act(c, "delete", () => api.deleteClient(c.id), `Stopped monitoring ${c.name}`);
-                  }}
-                />
-              )}
-            </Panel>
-
-            {selected && (
-              <section id="diagnosis" className="panel scroll-mt-6">
-                <ClientDetail client={selected} run={run.data} loading={run.loading} error={run.error} onRetry={run.refresh} />
-              </section>
-            )}
-
-            <Panel
-              id="adapters"
-              title="Network adapters"
-              meta={`Real throughput on this host${vpnAdapters ? ` · ${vpnAdapters} VPN adapter${vpnAdapters === 1 ? "" : "s"} detected` : " · no VPN adapter detected"}`}
-              action={
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-sage">
-                  <input type="checkbox" checked={showAllAdapters} onChange={(e) => setShowAllAdapters(e.target.checked)}
-                         className="size-3.5 accent-[var(--color-parch)]" />
-                  Show virtual and loopback
-                </label>
-              }
-            >
-              <Interfaces items={ifaces.data} rates={stream.rates} monitored={monitored} loading={ifaces.loading}
-                          error={ifaces.error} showAll={showAllAdapters} onRetry={ifaces.refresh} onMonitor={monitorAdapter} />
-            </Panel>
-
-            <Panel
-              id="history"
-              title="Connection history"
-              meta="Attempts, connections, failures and drops, newest first"
-              action={selected && (
-                <div className="flex rounded-[4px] border border-fern p-0.5 text-xs" role="group" aria-label="History scope">
-                  {(["all", "selected"] as const).map((s) => (
-                    <button key={s} onClick={() => setHistoryScope(s)} aria-pressed={historyScope === s}
-                            className={`rounded-[3px] px-3 py-1.5 ${historyScope === s ? "bg-parch font-medium text-void" : "text-sage hover:text-parch"}`}>
-                      {s === "all" ? "All tunnels" : selected.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            >
-              <History events={events.data} loading={events.loading} error={events.error}
-                       onRetry={events.refresh} showClient={historyScope === "all"} />
-            </Panel>
-          </main>
-        )}
+          )}
+        </main>
       </div>
 
       {editing && (
@@ -346,8 +351,8 @@ export default function App() {
 
       {toast && (
         <div role="status"
-             className={`fixed bottom-5 right-5 z-50 max-w-sm whitespace-pre-line rounded-[4px] border bg-moss px-4 py-3 text-sm text-parch shadow-lg shadow-black/50 ${toast.kind === "ok" ? "border-sage/60" : "border-rust/70"}`}>
-          <span className={`mr-2 inline-block size-2 rounded-full ${toast.kind === "ok" ? "bg-sage" : "bg-rust"}`} aria-hidden />
+             className="glass fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-[12.5px] text-parch">
+          <span className={`size-1.5 rounded-full ${toast.kind === "ok" ? "bg-sage" : "bg-rust"}`} aria-hidden />
           {toast.text}
         </div>
       )}

@@ -1,147 +1,131 @@
-import { ExclamationTriangleIcon, InformationCircleIcon, NoSymbolIcon, XCircleIcon } from "@heroicons/react/20/solid";
-import type { CheckResult, CheckStatus, Client, Finding, Run } from "../types";
-import { ago, endpoint } from "../format";
-import { CHECK_TEXT, Empty, ErrorNote, HEALTH_TEXT, HEALTH_WORD, Loading, SimTag } from "./ui";
+import { ArrowDownIcon, ArrowPathIcon, ArrowUpIcon, ExclamationTriangleIcon, InformationCircleIcon, PencilIcon, PlayIcon, PowerIcon, TrashIcon, XCircleIcon } from "@heroicons/react/20/solid";
+import type { CheckResult, Client, Finding, Rate, Run } from "../types";
+import { ago, duration, endpoint, rate } from "../format";
+import { CHECK_BG, CHECK_TEXT, Dot, Empty, ErrorNote, Group, HEALTH_WORD, IconButton, Loading, StatusPill } from "./ui";
 
-const STATUS_WORD: Record<CheckStatus, string> = { pass: "Pass", warn: "Warn", fail: "Fail", skip: "Skipped" };
-const STATUS_BAR: Record<CheckStatus, string> = { pass: "bg-sage", warn: "bg-brass", fail: "bg-rust", skip: "bg-fern" };
+const TYPE: Record<Client["vpn_type"], string> = { wireguard: "WireGuard", openvpn: "OpenVPN", other: "VPN app" };
 
 function reading(r: CheckResult): string {
-  if (r.status === "skip") return "—";
-  if (r.value == null) return STATUS_WORD[r.status];
+  if (r.status === "skip") return "Skipped";
+  if (r.value == null) return { pass: "OK", warn: "Warning", fail: "Failed", skip: "Skipped" }[r.status];
   if (r.unit === "ms") return `${r.value.toFixed(0)} ms`;
-  if (r.unit === "%") return `${r.value.toFixed(1)}%`;
-  if (r.unit === "s") return `${r.value}s`;
-  if (r.key === "config") return r.value === 0 ? "Valid" : `${r.value} err`;
-  if (r.key === "stability") return `${r.value} drops`;
+  if (r.unit === "%") return `${r.value.toFixed(1)} %`;
+  if (r.unit === "s") return `${r.value} s`;
+  if (r.key === "config") return r.value === 0 ? "Valid" : `${r.value} errors`;
+  if (r.key === "stability") return `${r.value} drop${r.value === 1 ? "" : "s"}`;
   return String(r.value);
 }
 
-function CheckCell({ r }: { r: CheckResult }) {
-  const issues = (r.details.issues as { severity: string; message: string; line: number | null }[] | undefined) ?? [];
-  return (
-    <li className={`relative overflow-hidden rounded-[4px] border border-fern/70 bg-deep/70 p-3.5 ${r.source === "simulated" ? "hatch-soft" : ""}`}>
-      <span className={`absolute inset-y-0 left-0 w-[3px] ${STATUS_BAR[r.status]}`} aria-hidden />
-      <div className="flex items-start justify-between gap-2">
-        <h4 className="text-[13px] text-sage">{r.name}</h4>
-        {r.source === "simulated" ? <SimTag compact /> : (
-          <span className="text-[11px] text-dim" title={r.source === "real" ? "Measured on the backend host" : "From stored connection history"}>
-            {r.source === "real" ? "Live" : "History"}
-          </span>
-        )}
-      </div>
-      <p className={`font-display tabular mt-1 text-2xl font-semibold leading-none ${CHECK_TEXT[r.status]}`}>
-        {r.status === "skip" ? <NoSymbolIcon className="inline size-5 text-dim" aria-label="Skipped" /> : reading(r)}
-      </p>
-      <p className="mt-2 break-words text-xs leading-relaxed text-parch/75">{r.message.replace(/^\[SIMULATED\]\s*/, "")}</p>
-      {r.key === "config" && issues.length > 0 && (
-        <ul className="mt-2 space-y-0.5 font-mono text-[11px]">
-          {issues.map((i, n) => (
-            <li key={n} className={i.severity === "error" ? "text-rust" : "text-brass"}>
-              {i.line ? `L${i.line} ` : ""}{i.message}
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
-  );
+function codeify(text: string): string {
+  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return esc.replace(/`([^`]+)`/g, '<code class="rounded-md bg-void/70 px-1 py-px font-mono text-[11.5px] text-parch">$1</code>');
 }
 
 const SEV = {
-  critical: { Icon: XCircleIcon, color: "text-rust", rule: "border-rust", label: "Critical" },
-  warning: { Icon: ExclamationTriangleIcon, color: "text-brass", rule: "border-brass", label: "Warning" },
-  info: { Icon: InformationCircleIcon, color: "text-sage", rule: "border-fern", label: "Note" },
+  critical: { Icon: XCircleIcon, color: "text-rust" },
+  warning: { Icon: ExclamationTriangleIcon, color: "text-brass" },
+  info: { Icon: InformationCircleIcon, color: "text-sage" },
 } as const;
 
-/** Escape text, then render `backticked` spans as code. */
-function codeify(text: string): string {
-  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return esc.replace(/`([^`]+)`/g, '<code class="rounded-[3px] bg-void px-1 py-px font-mono text-[12px] text-parch">$1</code>');
-}
-
-function Diagnosis({ findings }: { findings: Finding[] }) {
+function Metric({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <ol className="space-y-4">
-      {findings.map((f, i) => {
-        const s = SEV[f.severity];
-        return (
-          <li key={f.code + f.title} className={`border-l-2 ${s.rule} pl-4`}>
-            <div className="flex items-start justify-between gap-3">
-              <h4 className="flex items-start gap-2 font-display text-[17px] font-semibold leading-snug text-parch">
-                <s.Icon className={`mt-1 size-4 shrink-0 ${s.color}`} aria-label={s.label} />
-                <span>{i === 0 && f.severity !== "info" ? <span className="sr-only">Most likely cause: </span> : null}{f.title}</span>
-              </h4>
-              {f.simulated && <SimTag compact />}
-            </div>
-            <p className="mt-1.5 max-w-[68ch] text-[13.5px] leading-relaxed text-sage">{f.explanation}</p>
-            {f.recommendations.length > 0 && (
-              <ol className="mt-2.5 max-w-[68ch] space-y-1.5 text-[13.5px] leading-relaxed text-parch">
-                {f.recommendations.map((r, n) => (
-                  <li key={r} className="grid grid-cols-[1.25rem_1fr]">
-                    <span className="font-mono text-xs leading-6 text-brass">{n + 1}.</span>
-                    <span dangerouslySetInnerHTML={{ __html: codeify(r) }} />
-                  </li>
-                ))}
-              </ol>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+    <div className="min-w-0 px-4 py-3">
+      <dt className="text-[11.5px] text-sage">{label}</dt>
+      <dd className="tabular mt-1 text-[17px] font-light text-parch">{children}</dd>
+    </div>
   );
 }
 
-export function ClientDetail({ client, run, loading, error, onRetry }: {
-  client: Client; run: Run | null; loading: boolean; error: string | null; onRetry: () => void;
+export function ClientDetail({ client, run, rates, busy, loading, error, onRetry, onCheck, onToggle, onEdit, onDelete }: {
+  client: Client; run: Run | null; rates: Record<string, Rate>; busy?: string; loading: boolean; error: string | null;
+  onRetry: () => void; onCheck: () => void; onToggle: () => void; onEdit: () => void; onDelete: () => void;
 }) {
-  const sim = client.mode === "simulated";
+  const up = client.desired_state === "up";
+  const r = rates[client.interface];
+  const loss = run?.results.find((x) => x.key === "packet_loss");
   return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-fern/70 px-5 pb-4 pt-4">
-        <div>
-          <p className="text-[13px] text-sage">Diagnosis for</p>
-          <h3 className="font-display text-[28px] font-semibold leading-none text-parch">{client.name}</h3>
-          <p className="mt-2 font-mono text-xs text-dim">
-            {client.vpn_type} · {client.interface} · {endpoint(client.endpoint_host, client.endpoint_port)}
+    <div className="view-in space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="truncate font-display text-[20px] font-semibold text-parch">{client.name}</h2>
+          <p className="mt-0.5 text-[12px] text-sage">
+            {TYPE[client.vpn_type]} · <span className="font-mono text-[11.5px]">{client.interface}</span>
+            {client.endpoint_host && <> · <span className="font-mono text-[11.5px]">{endpoint(client.endpoint_host, client.endpoint_port)}</span></>}
+            {run && <> · checked {ago(run.started_at)}</>}
           </p>
         </div>
-        <div className="text-right">
-          {run ? (
-            <>
-              <p className={`font-display text-2xl font-semibold leading-none ${HEALTH_TEXT[run.overall]}`}>{HEALTH_WORD[run.overall]}</p>
-              <p className="mt-1.5 text-xs text-sage">checked {ago(run.started_at)} · {run.trigger} · {run.duration_ms.toFixed(0)} ms</p>
-            </>
-          ) : <p className="text-sm text-sage">No checks yet</p>}
+        <div className="flex items-center gap-1.5">
+          {run && <StatusPill health={run.overall}>{HEALTH_WORD[run.overall]}</StatusPill>}
+          <IconButton label="Run health check" onClick={onCheck} disabled={!!busy}>
+            <ArrowPathIcon className={`size-3.5 ${busy === "check" ? "animate-spin" : ""}`} />
+          </IconButton>
+          <IconButton label={up ? "Disconnect" : "Connect"} onClick={onToggle} disabled={!!busy}>
+            {up ? <PowerIcon className="size-3.5" /> : <PlayIcon className="size-3.5" />}
+          </IconButton>
+          <IconButton label="Edit tunnel" onClick={onEdit} disabled={!!busy}><PencilIcon className="size-3.5" /></IconButton>
+          <IconButton label="Stop monitoring" onClick={onDelete} disabled={!!busy}><TrashIcon className="size-3.5" /></IconButton>
         </div>
-      </div>
+      </header>
 
-      {sim && (
-        <p className="hatch border-b border-fern/70 px-5 py-2.5 text-[13px] text-parch">
-          Simulated client (scenario “{client.sim_scenario?.replace("_", " ")}”). Tunnel, endpoint, DNS and latency readings are synthetic.
-          Config validation and drop history are real.
-        </p>
-      )}
+      <dl className="group-box grid grid-cols-2 divide-x divide-fern/40 overflow-hidden sm:grid-cols-4">
+        <Metric label="Uptime">{client.status === "connected" ? duration(client.uptime_seconds) : "—"}</Metric>
+        <Metric label="Latency">{client.last_latency_ms != null ? `${client.last_latency_ms.toFixed(0)} ms` : "—"}</Metric>
+        <Metric label="Packet loss">{loss && loss.value != null ? `${loss.value.toFixed(1)} %` : "—"}</Metric>
+        <Metric label="Traffic">
+          {r ? (
+            <span className="flex items-center gap-2 text-[14px]">
+              <span className="flex items-center gap-0.5"><ArrowDownIcon className="size-3.5 text-sage" aria-label="download" />{rate(r.rx_bps)}</span>
+              <span className="flex items-center gap-0.5 text-brass"><ArrowUpIcon className="size-3.5" aria-label="upload" />{rate(r.tx_bps)}</span>
+            </span>
+          ) : "—"}
+        </Metric>
+      </dl>
 
-      {error && !run ? (
-        <div className="p-5"><ErrorNote message={error} onRetry={onRetry} /></div>
-      ) : loading && !run ? (
-        <Loading label="Loading health checks…" />
-      ) : !run ? (
-        <Empty title="No health checks yet">Run a check from the tunnel table to see results.</Empty>
-      ) : (
-        <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-          <div>
-            <h4 className="mb-3 font-display text-lg font-semibold text-parch">Health checks</h4>
-            <ul className="grid gap-2.5 sm:grid-cols-2">
-              {run.results.map((r) => <CheckCell key={r.key} r={r} />)}
-            </ul>
+      {error && !run ? <ErrorNote message={error} onRetry={onRetry} />
+        : loading && !run ? <Loading label="Loading health checks…" />
+        : !run ? <div className="group-box"><Empty title="No health checks yet">Run a check to see results.</Empty></div>
+        : (
+          <div className="grid gap-6 xl:grid-cols-2">
+            <Group title="Health checks">
+              {run.results.map((c) => (
+                <div key={c.key} className="flex items-start gap-3 border-b hairline px-4 py-2.5 last:border-b-0">
+                  <Dot className={`mt-1.5 ${CHECK_BG[c.status]}`} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-[13px] text-parch">{c.name}</span>
+                      <span className={`tabular shrink-0 text-[12.5px] ${CHECK_TEXT[c.status]}`}>{reading(c)}</span>
+                    </div>
+                    <p className="mt-0.5 break-words text-[11.5px] leading-snug text-sage/80">{c.message.replace(/^\[SIMULATED\]\s*/, "").replace(/`/g, "")}</p>
+                  </div>
+                </div>
+              ))}
+            </Group>
+            <Group title="Diagnosis">
+              {run.findings.map((f: Finding) => {
+                const s = SEV[f.severity];
+                return (
+                  <div key={f.code + f.title} className="border-b hairline px-4 py-3 last:border-b-0">
+                    <div className="flex items-start gap-2">
+                      <s.Icon className={`mt-px size-4 shrink-0 ${s.color}`} aria-label={f.severity} />
+                      <h4 className="text-[13px] font-semibold leading-snug text-parch">{f.title}</h4>
+                    </div>
+                    <p className="mt-1 pl-6 text-[12px] leading-relaxed text-sage">{f.explanation}</p>
+                    {f.recommendations.length > 0 && (
+                      <ol className="mt-1.5 space-y-1 pl-6 text-[12px] leading-relaxed text-parch/90">
+                        {f.recommendations.map((rec, i) => (
+                          <li key={rec} className="flex gap-2">
+                            <span className="tabular text-dim">{i + 1}.</span>
+                            <span dangerouslySetInnerHTML={{ __html: codeify(rec) }} />
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                );
+              })}
+            </Group>
           </div>
-          <div>
-            <h4 className="mb-3 font-display text-lg font-semibold text-parch">Findings and fixes</h4>
-            <Diagnosis findings={run.findings} />
-          </div>
-        </div>
-      )}
+        )}
     </div>
   );
 }

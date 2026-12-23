@@ -1,10 +1,10 @@
-import { ArrowDownIcon, ArrowUpIcon, EyeIcon } from "@heroicons/react/20/solid";
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon } from "@heroicons/react/20/solid";
 import type { HostIface, Rate } from "../types";
 import { bytes, rate } from "../format";
-import { Empty, ErrorNote, Loading } from "./ui";
+import { Button, Dot, Empty, ErrorNote, Loading } from "./ui";
 import { TrafficSpark } from "./TrafficSpark";
 
-const KIND_LABEL: Record<HostIface["kind"], string> = {
+const KIND: Record<HostIface["kind"], string> = {
   vpn: "VPN", wifi: "Wi-Fi", ethernet: "Ethernet", loopback: "Loopback", virtual: "Virtual", other: "Other",
 };
 
@@ -18,74 +18,51 @@ export function Interfaces({ items, rates, monitored, loading, error, showAll, o
   onRetry: () => void;
   onMonitor: (i: HostIface) => void;
 }) {
-  if (error && !items) return <div className="p-5"><ErrorNote message={error} onRetry={onRetry} /></div>;
-  if (loading && !items) return <Loading label="Reading network adapters…" />;
+  if (error && !items) return <ErrorNote message={error} onRetry={onRetry} />;
+  if (loading && !items) return <div className="group-box"><Loading label="Reading network adapters…" /></div>;
   const list = (items ?? []).filter((i) => showAll || (i.kind !== "virtual" && i.kind !== "loopback"));
-  if (!list.length) return <Empty title="No network adapters found">The backend could not read this host's adapters.</Empty>;
+  if (!list.length) return <div className="group-box"><Empty title="No network adapters found" /></div>;
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[880px] text-sm">
-        <thead>
-          <tr className="border-b border-fern/70 text-left text-[13px] text-sage">
-            <th scope="col" className="py-2.5 pl-5 pr-3 font-medium">Adapter</th>
-            <th scope="col" className="px-3 py-2.5 font-medium">Type</th>
-            <th scope="col" className="px-3 py-2.5 font-medium">Address</th>
-            <th scope="col" className="px-3 py-2.5 font-medium">Download</th>
-            <th scope="col" className="px-3 py-2.5 font-medium">Upload</th>
-            <th scope="col" className="px-3 py-2.5 font-medium">Last 2 minutes</th>
-            <th scope="col" className="py-2.5 pl-3 pr-5 text-right font-medium"><span className="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.map((i) => {
-            const r = rates[i.name];
-            const isMonitored = monitored.has(i.name);
-            return (
-              <tr key={i.name} className={`border-b border-fern/35 last:border-0 ${i.kind === "vpn" ? "bg-fern/15" : ""}`}>
-                <td className="py-3 pl-5 pr-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className={`size-2 shrink-0 rounded-full ${i.up ? "bg-sage" : "bg-dim"}`} aria-hidden />
-                    <span className="font-display text-[16px] font-semibold text-parch">{i.name}</span>
-                    <span className="sr-only">{i.up ? "up" : "down"}</span>
-                  </div>
-                  <p className="mt-0.5 max-w-[320px] truncate pl-[18px] text-xs text-dim" title={i.description}>{i.description || "—"}</p>
-                </td>
-                <td className="px-3 py-3">
-                  {i.kind === "vpn" ? (
-                    <span className="rounded-[3px] bg-brass px-1.5 py-0.5 text-[11px] font-semibold text-void">{i.vpn_brand ?? "VPN"}</span>
-                  ) : (
-                    <span className="text-xs text-sage">{KIND_LABEL[i.kind]}</span>
-                  )}
-                  {i.link_speed && i.up && <p className="mt-1 font-mono text-[11px] text-dim">{i.link_speed}</p>}
-                </td>
-                <td className="whitespace-nowrap px-3 py-3 font-mono text-xs text-parch">
-                  {i.addresses.length ? i.addresses.slice(0, 2).map((a) => <div key={a}>{a}</div>) : <span className="text-dim">—</span>}
-                </td>
-                <td className="tabular whitespace-nowrap px-3 py-3 font-mono text-xs">
-                  <span className="inline-flex items-center gap-1 text-parch"><ArrowDownIcon className="size-3.5" aria-hidden />{rate(r?.rx_bps)}</span>
-                  <p className="mt-0.5 text-dim">{bytes(i.rx_bytes)} total</p>
-                </td>
-                <td className="tabular whitespace-nowrap px-3 py-3 font-mono text-xs">
-                  <span className="inline-flex items-center gap-1 text-brass"><ArrowUpIcon className="size-3.5" aria-hidden />{rate(r?.tx_bps)}</span>
-                  <p className="mt-0.5 text-dim">{bytes(i.tx_bytes)} total</p>
-                </td>
-                <td className="px-3 py-3"><TrafficSpark rx={r?.rx_hist ?? []} tx={r?.tx_hist ?? []} /></td>
-                <td className="py-3 pl-3 pr-5 text-right">
-                  {isMonitored ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-sage"><EyeIcon className="size-4" aria-hidden />Monitored</span>
-                  ) : i.kind === "vpn" ? (
-                    <button onClick={() => onMonitor(i)}
-                            className="rounded-[4px] border border-fern px-2.5 py-1 text-xs text-parch hover:border-sage hover:bg-fern/30">
-                      Monitor
-                    </button>
-                  ) : null}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <ul className="group-box overflow-hidden">
+      {list.map((i) => {
+        const r = rates[i.name];
+        return (
+          <li key={i.name} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b hairline px-4 py-3 last:border-b-0">
+            <div className="flex min-w-[220px] flex-1 items-center gap-3">
+              <Dot className={i.up ? "bg-sage" : "bg-dim"} />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-[13px] font-semibold text-parch">{i.name}</span>
+                  <span className={`rounded-full px-2 py-px text-[10.5px] ${i.kind === "vpn" ? "glass text-brass" : "text-sage"}`}>
+                    {i.kind === "vpn" ? i.vpn_brand ?? "VPN" : KIND[i.kind]}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-[11.5px] text-dim" title={i.description}>
+                  {i.addresses[0] ? <span className="font-mono text-sage">{i.addresses[0]}</span> : (i.up ? "No address" : "Not connected")}
+                  {i.link_speed && i.up ? ` · ${i.link_speed}` : ""}
+                </p>
+              </div>
+            </div>
+            <div className="tabular w-[92px] text-[12px]">
+              <div className="flex items-center gap-1 text-parch"><ArrowDownIcon className="size-3 text-sage" aria-label="download" />{rate(r?.rx_bps)}</div>
+              <div className="text-[11px] text-dim">{bytes(i.rx_bytes)}</div>
+            </div>
+            <div className="tabular w-[92px] text-[12px]">
+              <div className="flex items-center gap-1 text-brass"><ArrowUpIcon className="size-3" aria-label="upload" />{rate(r?.tx_bps)}</div>
+              <div className="text-[11px] text-dim">{bytes(i.tx_bytes)}</div>
+            </div>
+            <TrafficSpark rx={r?.rx_hist ?? []} tx={r?.tx_hist ?? []} width={120} height={26} />
+            <div className="w-[96px] text-right">
+              {monitored.has(i.name) ? (
+                <span className="inline-flex items-center gap-1 text-[11.5px] text-sage"><CheckIcon className="size-3.5" aria-hidden />Monitored</span>
+              ) : i.kind === "vpn" ? (
+                <Button onClick={() => onMonitor(i)}>Monitor</Button>
+              ) : null}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

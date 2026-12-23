@@ -8,14 +8,14 @@ const EMPTY: ClientInput = {
   endpoint_host: "", endpoint_port: null, tunnel_peer_ip: "", dns_test_host: "example.com", sim_scenario: null,
 };
 
-const input = "w-full rounded-[4px] border border-fern bg-void px-3 py-2 text-sm text-parch placeholder:text-dim focus:border-parch focus:outline-none";
+const input = "w-full rounded-lg border border-fern/50 bg-void/60 px-3 py-1.5 text-[13px] text-parch placeholder:text-dim focus:border-brass/70 focus:outline-none";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="text-sm text-parch">{label}</span>
+      <span className="text-[12px] font-medium text-sage">{label}</span>
       <div className="mt-1">{children}</div>
-      {hint && <span className="mt-1 block text-xs text-sage">{hint}</span>}
+      {hint && <span className="mt-1 block text-[11px] text-dim">{hint}</span>}
     </label>
   );
 }
@@ -70,10 +70,10 @@ export function ClientForm({ initial, adapters, simulation, scenarios, onCancel,
 
   return (
     <dialog ref={dialog} onClose={onCancel}
-            className="m-auto w-[min(580px,calc(100vw-2rem))] rounded-[6px] border border-fern bg-moss p-0 text-parch backdrop:bg-void/85">
+            className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-2xl border border-parch/10 bg-[#141c15]/95 p-0 text-parch shadow-2xl shadow-black/60 backdrop:bg-void/70 backdrop:backdrop-blur-sm">
       <form onSubmit={submit}>
-        <header className="flex items-center justify-between border-b border-fern px-5 py-3">
-          <h2 className="font-display text-xl font-semibold">{editing ? `Edit ${(initial as Client).name}` : "Monitor a VPN tunnel"}</h2>
+        <header className="flex items-center justify-between border-b hairline px-5 py-3">
+          <h2 className="text-[14px] font-semibold">{editing ? `Edit ${(initial as Client).name}` : "Monitor a VPN tunnel"}</h2>
           <button type="button" onClick={onCancel} aria-label="Close" className="text-sage hover:text-parch"><XMarkIcon className="size-5" /></button>
         </header>
         <div className="grid max-h-[70vh] gap-4 overflow-y-auto px-5 py-4 sm:grid-cols-2">
@@ -138,7 +138,7 @@ export function ClientForm({ initial, adapters, simulation, scenarios, onCancel,
           </div>
           {error && <div className="sm:col-span-2"><ErrorNote message={error} /></div>}
         </div>
-        <footer className="flex justify-end gap-2 border-t border-fern px-5 py-3">
+        <footer className="flex justify-end gap-2 border-t hairline px-5 py-3">
           <Button type="button" onClick={onCancel}>Cancel</Button>
           <Button type="submit" variant="primary" busy={saving}>{editing ? "Save and re-check" : "Start monitoring"}</Button>
         </footer>

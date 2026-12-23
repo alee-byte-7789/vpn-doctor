@@ -4,7 +4,7 @@ export function Sparkline({ points, warnAt = 150, width = 112, height = 28 }: {
   points: (number | null)[]; warnAt?: number; width?: number; height?: number;
 }) {
   if (points.length < 2) {
-    return <span className="text-xs text-dim">collecting…</span>;
+    return <span style={{ width, height }} className="inline-block" aria-hidden />;
   }
   const vals = points.filter((p): p is number => p != null);
   const max = Math.max(warnAt * 1.15, ...vals);
@@ -28,15 +28,14 @@ export function Sparkline({ points, warnAt = 150, width = 112, height = 28 }: {
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img"
          aria-label={`Latency over last ${points.length} checks`} className="overflow-visible">
-      <line x1={0} x2={width} y1={y(warnAt)} y2={y(warnAt)} stroke="var(--color-brass)" strokeOpacity={0.25} strokeDasharray="2 3" />
+      <line x1={0} x2={width} y1={y(warnAt)} y2={y(warnAt)} stroke="var(--color-brass)" strokeOpacity={0.18} strokeDasharray="2 3" />
       {segments.map((d, i) => (
-        <path key={i} d={d} fill="none" stroke={stroke} strokeWidth={1.6} strokeLinejoin="round"
-              className="trace-draw" style={{ ["--len" as string]: width * 2 }} />
+        <path key={i} d={d} fill="none" stroke={stroke} strokeWidth={1.3} strokeLinejoin="round" strokeLinecap="round" />
       ))}
       {points.map((p, i) => p == null && (
-        <line key={`g${i}`} x1={i * step} x2={i * step} y1={height - 5} y2={height} stroke="var(--color-rust)" strokeWidth={1.5} />
+        <line key={`g${i}`} x1={i * step} x2={i * step} y1={height - 3} y2={height} stroke="var(--color-rust)" strokeOpacity={0.7} strokeWidth={1.2} />
       ))}
-      {last != null && <circle cx={width} cy={y(last)} r={2.4} fill={stroke} />}
+      {last != null && <circle cx={width} cy={y(last)} r={2} fill={stroke} />}
     </svg>
   );
 }
