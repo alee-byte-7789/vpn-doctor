@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+/* Field-instrument palette: olive drab console, parchment labels, brass fittings. */
+@theme {
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+
+  --color-void: #0b0f0d;   /* page */
+  --color-moss: #1f2a1f;   /* panels */
+  --color-fern: #3e5a3f;   /* rules, borders, quiet fills */
+  --color-sage: #8ca98c;   /* secondary text, healthy */
+  --color-parch: #d9c7a3;  /* primary text, primary actions */
+  --color-brass: #b08d57;  /* degraded / warning */
+  --color-rust: #c0583a;   /* failing — the one hue added for alarms */
+
+  --color-deep: #141c15;   /* between void and moss: inset wells */
+  --color-dim: #61785f;    /* tertiary text */
+}
+
+html {
+  background: var(--color-void);
+  color: var(--color-parch);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100vh;
+  /* faint contour lines, like a survey map */
+  background-image: radial-gradient(circle at 78% -10%, rgb(62 90 63 / 0.22), transparent 55%);
+  background-attachment: fixed;
+}
+
+::selection { background: var(--color-fern); color: var(--color-parch); }
+
+:focus-visible {
+  outline: 2px solid var(--color-parch);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Hatching marks anything simulated. */
+.hatch {
+  background-image: repeating-linear-gradient(135deg, rgb(217 199 163 / 0.16) 0 2px, transparent 2px 6px);
+}
+
+/* Instrument panel: fine inner bevel, square-ish corners. */
+.panel {
+  background: linear-gradient(180deg, rgb(31 42 31 / 0.92), rgb(25 34 25 / 0.92));
+  border: 1px solid var(--color-fern);
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgb(217 199 163 / 0.06);
+}
+
+/* Travelling pulse on live links in the topology. */
+@keyframes pulse-travel { to { stroke-dashoffset: -260; } }
+.link-pulse {
+  stroke-dasharray: 10 250;
+  animation: pulse-travel 2.6s linear infinite;
+}
+
+@keyframes blip { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.blip { animation: blip 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+.hatch-soft {
+  background-image: repeating-linear-gradient(135deg, rgb(217 199 163 / 0.045) 0 2px, transparent 2px 7px);
+}
